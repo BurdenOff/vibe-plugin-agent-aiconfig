@@ -25,8 +25,8 @@ npm install @vibecontrols/vibe-plugin-agent-aiconfig
 ## More
 
 - npm: <https://www.npmjs.com/package/@vibecontrols/vibe-plugin-agent-aiconfig>
-- Source: <https://github.com/algoshred/vibe-plugin-agent-aiconfig>
-- Plugin contract / SDK: <https://github.com/algoshred/vibecontrols-plugin-sdk>
+- Source: <https://github.com/BurdenOff/vibe-plugin-agent-aiconfig>
+- Plugin contract / SDK: <https://github.com/BurdenOff/vibecontrols-plugin-sdk>
 - Plugin catalogue: <https://vibecontrols.com/plugins/agent-aiconfig>
 
 <!-- VIBECONTROLS_OSS_BODY_END -->
@@ -41,8 +41,8 @@ npm install @vibecontrols/vibe-plugin-agent-aiconfig
 
 - Website: <https://vibecontrols.com>
 - Documentation: <https://docs.vibecontrols.com>
-- Plugin SDK: <https://github.com/algoshred/vibecontrols-plugin-sdk>
-- All plugins: <https://github.com/algoshred?q=vibe-plugin-&type=all>
+- Plugin SDK: <https://github.com/BurdenOff/vibecontrols-plugin-sdk>
+- All plugins: <https://github.com/BurdenOff?q=vibe-plugin-&type=all>
 
 ## License
 
