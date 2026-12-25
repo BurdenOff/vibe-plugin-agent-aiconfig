@@ -20,6 +20,14 @@ import {
   TelemetryEmitter,
   createLifecycleHooks,
 } from "@vibecontrols/plugin-sdk";
+import {
+  BRIDLE_PREREQ,
+  createBridlePrereqsRoutes,
+  detectBridleInstallCommand,
+  formatBridleInstallMessage,
+  resolveBridleBinary,
+  type BridlePrerequisite,
+} from "./prereqs.js";
 
 // ── Helper: run bridle CLI ───────────────────────────────────────────────
 
@@ -50,11 +58,22 @@ async function runBridle(
   jsonOutput = true,
   dataDir?: string,
 ): Promise<{ ok: boolean; output: string; parsed?: unknown }> {
+  const bridleBin = resolveBridleBinary();
+  if (!bridleBin) {
+    return {
+      ok: false,
+      output: formatBridleInstallMessage(
+        detectBridleInstallCommand(),
+        "bridle binary not found on PATH",
+      ),
+    };
+  }
+
   const fullArgs = [...args];
   if (jsonOutput) fullArgs.push("-o", "json");
 
   try {
-    const proc = Bun.spawn(["bridle", ...fullArgs], {
+    const proc = Bun.spawn([bridleBin, ...fullArgs], {
       stdout: "pipe",
       stderr: "pipe",
       timeout: 30_000,
@@ -254,8 +273,18 @@ function createBridleRoutes(dataDir?: string) {
 
       // Health check
       .get("/health", async () => {
+        const bridleBin = resolveBridleBinary();
+        if (!bridleBin) {
+          return {
+            ok: false,
+            message: formatBridleInstallMessage(
+              detectBridleInstallCommand(),
+              "bridle binary not found on PATH",
+            ),
+          };
+        }
         try {
-          const proc = Bun.spawnSync(["bridle", "--version"], {
+          const proc = Bun.spawnSync([bridleBin, "--version"], {
             timeout: 5000,
             stdout: "pipe",
             stderr: "ignore",
@@ -267,11 +296,26 @@ function createBridleRoutes(dataDir?: string) {
               version: proc.stdout.toString().trim(),
             };
           }
-          return { ok: false, message: "Bridle not available" };
+          return {
+            ok: false,
+            message: formatBridleInstallMessage(
+              detectBridleInstallCommand(),
+              `bridle exited with code ${proc.exitCode}`,
+            ),
+          };
         } catch {
-          return { ok: false, message: "Bridle not installed" };
+          return {
+            ok: false,
+            message: formatBridleInstallMessage(
+              detectBridleInstallCommand(),
+              "bridle could not be executed",
+            ),
+          };
         }
       })
+
+      // Prerequisite protocol endpoints (/api/bridle/prereqs/{status,install,uninstall})
+      .use(createBridlePrereqsRoutes())
   );
 }
 
@@ -292,6 +336,10 @@ function readPackageVersion(): string {
   }
   return "0.0.0";
 }
+
+type BridleVibePlugin = VibePlugin & {
+  prerequisites?: BridlePrerequisite[];
+};
 
 const PLUGIN_VERSION = readPackageVersion();
 
@@ -317,7 +365,7 @@ export const createPlugin: VibePluginFactory = (
     },
   });
 
-  const plugin: VibePlugin = {
+  const plugin: BridleVibePlugin = {
     capabilities: {
       storage: "rw",
       secrets: "read",
@@ -331,6 +379,7 @@ export const createPlugin: VibePluginFactory = (
     tags: ["backend", "cli", "integration"],
     cliCommand: PLUGIN_NAME,
     apiPrefix: "/api/bridle",
+    prerequisites: [BRIDLE_PREREQ],
 
     createRoutes() {
       return createBridleRoutes(ctx.dataDir);
@@ -342,3 +391,15 @@ export const createPlugin: VibePluginFactory = (
 
   return plugin;
 };
+
+export {
+  BRIDLE_PREREQ,
+  createBridlePrereqsRoutes,
+  detectBridleInstallCommand,
+  formatBridleInstallMessage,
+  resolveBridleBinary,
+  type BridlePrereqsOptions,
+  type BridlePrerequisite,
+  type PrereqInstallResponse,
+  type PrereqStatusResponse,
+} from "./prereqs.js";
