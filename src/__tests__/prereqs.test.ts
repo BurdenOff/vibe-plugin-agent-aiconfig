@@ -4,8 +4,12 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Elysia } from "elysia";
 
+import type { InstallBinarySpec } from "@vibecontrols/plugin-sdk/install";
+
 import {
+  BRIDLE_DOWNLOADS,
   BRIDLE_PREREQ,
+  BRIDLE_VERSION,
   createBridlePrereqsRoutes,
   createPlugin,
   detectBridleInstallCommand,
@@ -90,7 +94,7 @@ describe("bridle prerequisites (BOFF-33917)", () => {
     expect(installBody.pendingSudo).toHaveLength(1);
     expect(installBody.pendingSudo[0]?.name).toBe("bridle");
     expect(installBody.pendingSudo[0]?.command).toMatch(
-      /^(brew install neiii\/bridle\/bridle|cargo install bridle)$/,
+      /^(brew install neiii\/bridle\/bridle|cargo install bridle|curl .*\/bridle-installer\.sh \| sh)$/,
     );
     expect(installBody.errors).toHaveLength(1);
     expect(installBody.errors[0]?.name).toBe("bridle");
@@ -166,7 +170,17 @@ describe("bridle prerequisites (BOFF-33917)", () => {
       detectBridleInstallCommand("win32", (b) =>
         b === "brew" ? "/usr/bin/brew" : null,
       ),
+    ).toBe(
+      `powershell -ExecutionPolicy Bypass -c "irm https://github.com/neiii/bridle/releases/download/v${BRIDLE_VERSION}/bridle-installer.ps1 | iex"`,
+    );
+    expect(
+      detectBridleInstallCommand("win32", (b) =>
+        b === "cargo" ? "C:\\cargo.exe" : null,
+      ),
     ).toBe("cargo install bridle");
+    expect(detectBridleInstallCommand("linux", () => null)).toBe(
+      `curl --proto '=https' --tlsv1.2 -LsSf https://github.com/neiii/bridle/releases/download/v${BRIDLE_VERSION}/bridle-installer.sh | sh`,
+    );
     expect(detectBridleInstallCommand("darwin", () => null)).toBe(
       "brew install neiii/bridle/bridle",
     );
@@ -222,6 +236,105 @@ describe("bridle prerequisites (BOFF-33917)", () => {
     );
     expect(formatBridleInstallMessage("cargo install bridle")).toContain(
       "https://github.com/neiii/bridle",
+    );
+  });
+
+  test("on Windows, install downloads the checksum-pinned Bridle release", async () => {
+    const specs: InstallBinarySpec[] = [];
+    const app = new Elysia({ prefix: "/api/bridle" }).use(
+      createBridlePrereqsRoutes({
+        resolveBinary: () => null,
+        platform: "win32-x64",
+        installBridle: async (spec) => {
+          specs.push(spec);
+          return "C:\\Users\\u\\.boff\\vibecontrols\\tools\\bridle\\bridle.exe";
+        },
+      }),
+    );
+    const status = (await (
+      await app.handle(
+        new Request("http://agent.local/api/bridle/prereqs/status"),
+      )
+    ).json()) as PrereqStatusResponse;
+    expect(status.satisfied).toBe(false);
+    expect(status.missing[0]?.description).toContain(
+      "vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig install",
+    );
+
+    const res = await app.handle(
+      new Request("http://agent.local/api/bridle/prereqs/install", {
+        method: "POST",
+      }),
+    );
+    expect(await res.json()).toEqual({
+      ok: true,
+      installed: ["bridle"],
+      pendingSudo: [],
+      errors: [],
+    });
+    expect(specs).toHaveLength(1);
+    expect(specs[0]?.name).toBe("bridle");
+    expect(specs[0]?.platform).toBe("win32-x64");
+    expect(specs[0]?.downloads).toBe(BRIDLE_DOWNLOADS);
+    const win = BRIDLE_DOWNLOADS["win32-x64"];
+    expect(win?.url).toBe(
+      `https://github.com/neiii/bridle/releases/download/v${BRIDLE_VERSION}/bridle-x86_64-pc-windows-msvc.zip`,
+    );
+    expect(win?.sha256).toMatch(/^[0-9a-f]{64}$/);
+    expect(win?.binaryWithinArchive).toBe("bridle.exe");
+  });
+
+  test("a failed Windows download says why and gives the manual route", async () => {
+    const app = new Elysia({ prefix: "/api/bridle" }).use(
+      createBridlePrereqsRoutes({
+        resolveBinary: () => null,
+        platform: "win32-x64",
+        detectInstallCommand: () => "cargo install bridle",
+        installBridle: async () => {
+          throw new Error("download failed (503)");
+        },
+      }),
+    );
+    const body = (await (
+      await app.handle(
+        new Request("http://agent.local/api/bridle/prereqs/install", {
+          method: "POST",
+        }),
+      )
+    ).json()) as PrereqInstallResponse;
+    expect(body.ok).toBe(false);
+    expect(body.pendingSudo[0]?.command).toBe("cargo install bridle");
+    expect(body.errors[0]?.message).toContain(
+      "bridle auto-download failed: download failed (503)",
+    );
+    expect(body.errors[0]?.message).toContain(
+      "vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig status",
+    );
+  });
+
+  test("where no download is offered, install never tries one", async () => {
+    let called = false;
+    const app = new Elysia({ prefix: "/api/bridle" }).use(
+      createBridlePrereqsRoutes({
+        resolveBinary: () => null,
+        platform: "linux-x64",
+        installBridle: async () => {
+          called = true;
+          return "/never";
+        },
+      }),
+    );
+    const body = (await (
+      await app.handle(
+        new Request("http://agent.local/api/bridle/prereqs/install", {
+          method: "POST",
+        }),
+      )
+    ).json()) as PrereqInstallResponse;
+    expect(called).toBe(false);
+    expect(body.ok).toBe(false);
+    expect(body.errors[0]?.message).toContain(
+      `bridle ${BRIDLE_VERSION} has no prebuilt download for linux-x64`,
     );
   });
 });

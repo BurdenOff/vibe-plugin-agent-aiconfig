@@ -7,7 +7,14 @@
  */
 import { existsSync } from "node:fs";
 import { Elysia } from "elysia";
-import { resolveBinary } from "@vibecontrols/plugin-sdk/install";
+import {
+  currentPlatform,
+  installBinary,
+  resolveBinary,
+  type BinaryDownload,
+  type InstallBinarySpec,
+  type ToolPlatform,
+} from "@vibecontrols/plugin-sdk/install";
 
 export interface BridlePrerequisite {
   name: string;
@@ -30,10 +37,31 @@ export interface PrereqInstallResponse {
 
 export const BRIDLE_PREREQ: BridlePrerequisite = {
   name: "bridle",
-  kind: "cargo",
+  kind: "binary",
   requiresSudo: false,
   description:
-    "Bridle CLI for cross-harness AI configuration management (install via `brew install neiii/bridle/bridle` or `cargo install bridle`, see https://github.com/neiii/bridle)",
+    "Bridle CLI for cross-harness AI configuration management (downloaded by `vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig install` on Windows; elsewhere `brew install neiii/bridle/bridle`, the Bridle installer script or `cargo install bridle`, see https://github.com/neiii/bridle)",
+};
+
+/** The Bridle release the plugin downloads and points people at. */
+export const BRIDLE_VERSION = "0.2.9";
+
+const BRIDLE_RELEASE = `https://github.com/neiii/bridle/releases/download/v${BRIDLE_VERSION}`;
+
+/**
+ * Prebuilt Bridle releases the plugin downloads itself, checksum-verified,
+ * into the agent's tools folder (BOFF-33917: on Windows there was no install
+ * path at all). Only the Windows build is a zip; the Linux and macOS builds
+ * are .tar.xz archives, which the SDK installer does not unpack, so those
+ * platforms use Homebrew, the Bridle installer script or cargo.
+ */
+export const BRIDLE_DOWNLOADS: Partial<Record<ToolPlatform, BinaryDownload>> = {
+  "win32-x64": {
+    url: `${BRIDLE_RELEASE}/bridle-x86_64-pc-windows-msvc.zip`,
+    sha256: "eee079932dea9a357794cb8187507c85c23d780cac7ae6096c1c38472aac150f",
+    archive: "zip",
+    binaryWithinArchive: "bridle.exe",
+  },
 };
 
 function defaultWhich(bin: string): string | null {
@@ -78,7 +106,10 @@ export function detectBridleInstallCommand(
   if (platform === "darwin") {
     return "brew install neiii/bridle/bridle";
   }
-  return "cargo install bridle";
+  if (platform === "win32") {
+    return `powershell -ExecutionPolicy Bypass -c "irm ${BRIDLE_RELEASE}/bridle-installer.ps1 | iex"`;
+  }
+  return `curl --proto '=https' --tlsv1.2 -LsSf ${BRIDLE_RELEASE}/bridle-installer.sh | sh`;
 }
 
 /**
@@ -92,15 +123,21 @@ export function formatBridleInstallMessage(
   return (
     `${prefix}Install Bridle with \`${primaryCommand}\` ` +
     "(macOS/Linux with Homebrew: `brew install neiii/bridle/bridle`; " +
+    `Linux/macOS installer: \`curl --proto '=https' --tlsv1.2 -LsSf ${BRIDLE_RELEASE}/bridle-installer.sh | sh\`; ` +
     "all platforms with Rust/Cargo: `cargo install bridle`; " +
     "source & releases: https://github.com/neiii/bridle), " +
-    "or set BRIDLE_BIN to the full path of the bridle binary."
+    "or set BRIDLE_BIN to the full path of the bridle binary, " +
+    "then check again with `vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig status`."
   );
 }
 
 export interface BridlePrereqsOptions {
   resolveBinary?: () => string | null;
   detectInstallCommand?: () => string;
+  /** Downloads Bridle into the tools folder; the SDK installer by default. */
+  installBridle?: (spec: InstallBinarySpec) => Promise<string>;
+  /** The platform the download manifest is read for (tests). */
+  platform?: ToolPlatform;
 }
 
 /**
@@ -110,6 +147,8 @@ export function createBridlePrereqsRoutes(options: BridlePrereqsOptions = {}) {
   const resolveBin = options.resolveBinary ?? (() => resolveBridleBinary());
   const detectCmd =
     options.detectInstallCommand ?? (() => detectBridleInstallCommand());
+  const install = options.installBridle ?? installBinary;
+  const platform = options.platform ?? currentPlatform();
 
   return new Elysia({ prefix: "/prereqs" })
     .get("/status", (): PrereqStatusResponse => {
@@ -118,27 +157,47 @@ export function createBridlePrereqsRoutes(options: BridlePrereqsOptions = {}) {
         return { satisfied: true, missing: [] };
       }
       const command = detectCmd();
+      const description = BRIDLE_DOWNLOADS[platform]
+        ? `Run \`vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig install\` to download Bridle ${BRIDLE_VERSION}, or: ${formatBridleInstallMessage(command)}`
+        : formatBridleInstallMessage(command);
       return {
         satisfied: false,
         missing: [
           {
             ...BRIDLE_PREREQ,
-            description: formatBridleInstallMessage(command),
+            description,
             detected: "bridle binary not found on PATH",
           },
         ],
       };
     })
-    .post("/install", (): PrereqInstallResponse => {
+    .post("/install", async (): Promise<PrereqInstallResponse> => {
       const bin = resolveBin();
       if (bin) {
         return { ok: true, installed: [], pendingSudo: [], errors: [] };
       }
+      let reason = `bridle ${BRIDLE_VERSION} has no prebuilt download for ${platform} that the agent can unpack`;
+      if (BRIDLE_DOWNLOADS[platform]) {
+        try {
+          await install({
+            name: "bridle",
+            downloads: BRIDLE_DOWNLOADS,
+            platform,
+            versionArgs: ["--version"],
+            versionMatcher: "\\d+\\.\\d+",
+          });
+          return {
+            ok: true,
+            installed: ["bridle"],
+            pendingSudo: [],
+            errors: [],
+          };
+        } catch (err) {
+          reason = `bridle auto-download failed: ${err instanceof Error ? err.message : String(err)}`;
+        }
+      }
       const command = detectCmd();
-      const message = formatBridleInstallMessage(
-        command,
-        "bridle cannot be auto-downloaded because no prebuilt binary archive is configured",
-      );
+      const message = formatBridleInstallMessage(command, reason);
       return {
         ok: false,
         installed: [],

@@ -18,6 +18,18 @@ bun add @vibecontrols/vibe-plugin-agent-aiconfig
 npm install @vibecontrols/vibe-plugin-agent-aiconfig
 ```
 
+### Bridle
+
+The plugin drives the [Bridle](https://github.com/neiii/bridle) CLI. Check for it with:
+
+```bash
+vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig status
+```
+
+- **Windows (x64):** `vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig install` downloads the checksum-verified Bridle 0.2.9 release into the agent's tools folder (`~/.boff/vibecontrols/tools/bridle/`). The agent also runs this when the plugin is installed.
+- **macOS and Linux:** install Bridle yourself with `brew install neiii/bridle/bridle`, the Bridle installer (`curl --proto '=https' --tlsv1.2 -LsSf https://github.com/neiii/bridle/releases/download/v0.2.9/bridle-installer.sh | sh`) or `cargo install bridle`; the status command prints the one that fits the machine.
+- Anywhere: set `BRIDLE_BIN` to the full path of a `bridle` binary.
+
 ## How it works
 
 **Agent** plugins extend the agent itself with cross-cutting capabilities (state backup / restore, AI-provider configuration, etc.). They are not tied to a single meta plugin contract.
