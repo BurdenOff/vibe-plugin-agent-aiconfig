@@ -393,7 +393,9 @@ export const createPlugin: VibePluginFactory = (
 };
 
 export {
+  BRIDLE_DOWNLOADS,
   BRIDLE_PREREQ,
+  BRIDLE_VERSION,
   createBridlePrereqsRoutes,
   detectBridleInstallCommand,
   formatBridleInstallMessage,
