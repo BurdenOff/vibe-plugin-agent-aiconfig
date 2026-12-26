@@ -5,9 +5,11 @@
  * CLI so the agent reports unsatisfied status with clear, actionable install
  * instructions instead of `noProtocol/satisfied` when `bridle` is missing.
  */
-import { existsSync } from "node:fs";
+import { existsSync, rmSync } from "node:fs";
+import { dirname } from "node:path";
 import { Elysia } from "elysia";
 import {
+  cachedBinaryPath,
   currentPlatform,
   installBinary,
   resolveBinary,
@@ -138,6 +140,11 @@ export interface BridlePrereqsOptions {
   installBridle?: (spec: InstallBinarySpec) => Promise<string>;
   /** The platform the download manifest is read for (tests). */
   platform?: ToolPlatform;
+  /**
+   * Removes the Bridle the plugin downloaded (its folder in the agent's
+   * tools cache). Never touches BRIDLE_BIN or a Bridle on PATH.
+   */
+  removeDownloadedBridle?: () => void;
 }
 
 /**
@@ -149,6 +156,15 @@ export function createBridlePrereqsRoutes(options: BridlePrereqsOptions = {}) {
     options.detectInstallCommand ?? (() => detectBridleInstallCommand());
   const install = options.installBridle ?? installBinary;
   const platform = options.platform ?? currentPlatform();
+  // `vibe nuke` calls /uninstall after the agent installed bridle here: only
+  // the copy in the agent's tools folder is the plugin's to remove.
+  const removeDownloaded =
+    options.removeDownloadedBridle ??
+    (() =>
+      rmSync(dirname(cachedBinaryPath("bridle")), {
+        recursive: true,
+        force: true,
+      }));
 
   return new Elysia({ prefix: "/prereqs" })
     .get("/status", (): PrereqStatusResponse => {
@@ -216,5 +232,20 @@ export function createBridlePrereqsRoutes(options: BridlePrereqsOptions = {}) {
         ],
       };
     })
-    .post("/uninstall", () => ({ ok: true }));
+    .post("/uninstall", () => {
+      try {
+        removeDownloaded();
+        return { ok: true };
+      } catch (err) {
+        return {
+          ok: false,
+          errors: [
+            {
+              name: BRIDLE_PREREQ.name,
+              message: `Could not remove the downloaded bridle: ${err instanceof Error ? err.message : String(err)}`,
+            },
+          ],
+        };
+      }
+    });
 }
