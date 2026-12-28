@@ -25,7 +25,12 @@ import {
   createLifecycleHooks,
 } from "@vibecontrols/plugin-sdk";
 import { currentPlatform } from "@vibecontrols/plugin-sdk/install";
-import { runBridle, type BridleResult, type SpawnBridle } from "./cli.js";
+import {
+  runBridle,
+  terminalPrefix,
+  type BridleResult,
+  type SpawnBridle,
+} from "./cli.js";
 import {
   BRIDLE_HARNESSES,
   BridleInputError,
@@ -82,17 +87,14 @@ function inputFailure(set: SetStatus, err: unknown) {
   throw err;
 }
 
-/** The command a person can run in a terminal on the agent's machine. */
-function shellCommand(args: string[]): string {
-  return ["bridle", ...args].join(" ");
-}
-
 export interface BridleRouteOptions {
   dataDir?: string;
   /** The agent's host services, set once the plugin is initialised. */
   getHost: () => HostServices | null;
   /** Tests inject these; production resolves and spawns the real binary. */
   resolveBinary?: () => string | null;
+  /** Platform the terminal commands are written for; the agent's own by default. */
+  platform?: NodeJS.Platform;
   spawn?: SpawnBridle;
 }
 
@@ -107,6 +109,11 @@ export function createBridleRoutes(options: BridleRouteOptions) {
       spawn: options.spawn,
     });
   const resolveBin = options.resolveBinary ?? (() => resolveBridleBinary());
+  /** Prefix that points a terminal's bridle at this profile's store. */
+  const commandPrefix = terminalPrefix(options.dataDir, options.platform);
+  /** The command a person can run in a terminal on the agent's machine. */
+  const shellCommand = (args: string[]) =>
+    `${commandPrefix}${["bridle", ...args].join(" ")}`;
 
   /** The 403 answer for a change the remote gate refuses, else null. */
   const guardChange = async (set: SetStatus, command: string[]) => {
@@ -138,6 +145,9 @@ export function createBridleRoutes(options: BridleRouteOptions) {
           remoteChangesAllowed,
           remoteConfigKey: REMOTE_BRIDLE_CONFIG_KEY,
           supportedVersion: BRIDLE_VERSION,
+          // Put in front of a `bridle …` command so it uses this profile's
+          // Bridle store, the one the panel lists.
+          commandPrefix,
         };
         if (!resolveBin()) {
           return {

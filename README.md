@@ -57,7 +57,7 @@ Reads work for every caller the agent lets in. Creating, switching and deleting 
 - in the web app: Bridle panel, **Allow Bridle changes from VibeControls** (stored on the agent as `security:vibecontrols_allow_remote_bridle`), or
 - on the agent: `VIBECONTROLS_ALLOW_REMOTE_BRIDLE=1`.
 
-A refused change answers `403 REMOTE_BRIDLE_DENIED` with the `bridle` command, so you can run it in a terminal instead.
+A refused change answers `403 REMOTE_BRIDLE_DENIED` with the `bridle` command, so you can run it in a terminal instead. Commands the plugin hands out start with `BRIDLE_CONFIG_DIR=…` (PowerShell: `$env:BRIDLE_CONFIG_DIR=…;`): the plugin keeps Bridle's profiles per agent profile, and the prefix makes the terminal use the same ones. `GET /api/bridle/overview` returns that prefix as `commandPrefix`.
 
 ## How it works
 

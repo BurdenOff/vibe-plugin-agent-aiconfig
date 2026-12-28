@@ -77,7 +77,8 @@ export function resolveBridleEnv(
   const trimmed = dataDir?.trim();
   if (!trimmed) return env;
 
-  const bridleConfigDir = join(trimmed, "bridle");
+  const bridleConfigDir =
+    bridleConfigDirFor(trimmed) ?? join(trimmed, "bridle");
   mkdirSync(bridleConfigDir, { recursive: true, mode: 0o700 });
   try {
     chmodSync(bridleConfigDir, 0o700);
@@ -85,6 +86,30 @@ export function resolveBridleEnv(
     // Non-POSIX filesystems may ignore chmod.
   }
   return { ...env, BRIDLE_CONFIG_DIR: bridleConfigDir };
+}
+
+/** Where Bridle keeps its profiles for a plugin data dir, or undefined. */
+export function bridleConfigDirFor(dataDir?: string): string | undefined {
+  const trimmed = dataDir?.trim();
+  return trimmed ? join(trimmed, "bridle") : undefined;
+}
+
+/**
+ * Prefix that points a terminal's `bridle` at the plugin's profile store, so
+ * a command the panel hands out acts on the same profiles the panel lists
+ * (BOFF-25866). POSIX shells get `BRIDLE_CONFIG_DIR='…' `, Windows
+ * PowerShell `$env:BRIDLE_CONFIG_DIR='…'; `. Empty without a data dir.
+ */
+export function terminalPrefix(
+  dataDir?: string,
+  platform: NodeJS.Platform = process.platform,
+): string {
+  const dir = bridleConfigDirFor(dataDir);
+  if (!dir) return "";
+  const quoted = `'${dir.replace(/'/g, platform === "win32" ? "''" : "'\\''")}'`;
+  return platform === "win32"
+    ? `$env:BRIDLE_CONFIG_DIR=${quoted}; `
+    : `BRIDLE_CONFIG_DIR=${quoted} `;
 }
 
 const defaultSpawn: SpawnBridle = async (argv, env) => {

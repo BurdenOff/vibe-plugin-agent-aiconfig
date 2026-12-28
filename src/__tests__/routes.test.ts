@@ -6,6 +6,7 @@ import type { HostServices } from "@vibecontrols/plugin-sdk";
 import {
   cleanBridleError,
   resolveBridleEnv,
+  terminalPrefix,
   type SpawnBridle,
 } from "../cli.js";
 import {
@@ -320,6 +321,40 @@ describe("Bridle answers", () => {
     expect(env.NO_COLOR).toBe("1");
     expect(statSync(join(dataDir, "bridle")).mode & 0o777).toBe(0o700);
     expect(resolveBridleEnv(undefined, {}).BRIDLE_CONFIG_DIR).toBeUndefined();
+  });
+
+  it("points terminal commands at the profile's Bridle store", async () => {
+    expect(terminalPrefix(undefined)).toBe("");
+    expect(terminalPrefix("/data/p", "linux")).toBe(
+      "BRIDLE_CONFIG_DIR='/data/p/bridle' ",
+    );
+    expect(terminalPrefix("/data/it's", "darwin")).toBe(
+      "BRIDLE_CONFIG_DIR='/data/it'\\''s/bridle' ",
+    );
+    expect(terminalPrefix("C:/Users/a b", "win32")).toBe(
+      "$env:BRIDLE_CONFIG_DIR='C:/Users/a b/bridle'; ",
+    );
+    const dataDir = mkdtempSync(join(tmpdir(), "bridle-cmd-"));
+    tempDirs.push(dataDir);
+    const app = createBridleRoutes({
+      dataDir,
+      platform: "linux",
+      getHost: () => host("local-only"),
+      resolveBinary: () => "/usr/local/bin/bridle",
+      spawn: fakeBridle().spawn,
+    });
+    const denied = await call(app, "PUT", "/profiles/claude/work/switch");
+    expect(denied.json.command).toBe(
+      `BRIDLE_CONFIG_DIR='${join(dataDir, "bridle")}' bridle profile switch claude work`,
+    );
+    const install = await call(app, "POST", "/install", {
+      source: "owner/repo",
+    });
+    expect(String(install.json.command)).toEndWith("bridle install owner/repo");
+    const overview = await call(app, "GET", "/overview");
+    expect(overview.json.commandPrefix).toBe(
+      `BRIDLE_CONFIG_DIR='${join(dataDir, "bridle")}' `,
+    );
   });
 
   it("cleans colour-eyre reports", () => {
