@@ -2,7 +2,7 @@
 
 <!-- VIBECONTROLS_OSS_BODY_START -->
 
-> Cross-harness AI configuration management via Bridle — sync prompts + settings.
+Manage the configuration profiles of AI coding tools (Claude Code, OpenCode, Goose, Amp, Copilot CLI, Crush and Droid) on the agent's machine with [Bridle](https://github.com/neiii/bridle): see which profile is active, then create, switch and delete profiles from the Bridle panel of the VibeControls web app or the agent's API.
 
 ## Install
 
@@ -26,7 +26,7 @@ The plugin drives the [Bridle](https://github.com/neiii/bridle) CLI. Check for i
 vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig status
 ```
 
-- **Windows (x64):** `vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig install` downloads the checksum-verified Bridle 0.2.9 release into the agent's tools folder (`~/.boff/vibecontrols/tools/bridle/`). The agent also runs this when the plugin is installed.
+- **Windows (x64):** `vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig install` downloads the checksum-verified Bridle 0.2.9 release into the agent's tools folder (`~/.boff/vibecontrols/tools/bridle/`). The agent runs it for you when you install the plugin from the web app and, on current agents, each time it starts with the plugin, so `vibe capability enable bridle` followed by `vibe restart` is enough. If the status command still says Bridle is missing, run the install command once yourself.
 - **macOS and Linux:** install Bridle yourself with `brew install neiii/bridle/bridle`, the Bridle installer (`curl --proto '=https' --tlsv1.2 -LsSf https://github.com/neiii/bridle/releases/download/v0.2.9/bridle-installer.sh | sh`) or `cargo install bridle`; the status command prints the one that fits the machine.
 - Anywhere: set `BRIDLE_BIN` to the full path of a `bridle` binary.
 

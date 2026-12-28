@@ -1,7 +1,7 @@
 /**
  * vibe-plugin-bridle
  *
- * Cross-harness configuration management via the Bridle CLI. Exposes REST
+ * Profiles of AI coding tools, managed through the Bridle CLI. Exposes REST
  * routes to read Bridle's status, list, show, create, switch and delete
  * profiles across Claude Code, OpenCode, Goose, Amp, Copilot CLI, Crush and
  * Droid, and to read and change Bridle settings.
@@ -472,7 +472,7 @@ export const createPlugin: VibePluginFactory = (
     name: PLUGIN_NAME,
     version: PLUGIN_VERSION,
     description:
-      "Cross-harness configuration management via Bridle — profiles, skills, agents, commands, and MCPs",
+      "AI coding tool profiles with Bridle (Claude Code, OpenCode, Goose and more): list, show, create, switch and delete",
     tags: ["backend", "cli", "integration"],
     cliCommand: PLUGIN_NAME,
     apiPrefix: "/api/bridle",

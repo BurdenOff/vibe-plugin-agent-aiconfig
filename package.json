@@ -3,7 +3,7 @@
   "version": "2026.509.3",
   "type": "module",
   "main": "./dist/index.js",
-  "description": "Cross-harness configuration management via Bridle",
+  "description": "Manage AI coding tool profiles (Claude Code, OpenCode, Goose and more) on a VibeControls agent with Bridle",
   "engines": {
     "bun": ">=1.4.4"
   },
