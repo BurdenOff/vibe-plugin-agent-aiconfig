@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it } from "bun:test";
+import { afterEach, beforeEach, describe, expect, it } from "bun:test";
 import {
   chmodSync,
   existsSync,
@@ -21,15 +21,26 @@ function makeTempDir(prefix: string): string {
   return dir;
 }
 
+const origRemote = process.env.VIBECONTROLS_ALLOW_REMOTE_BRIDLE;
+
+beforeEach(() => {
+  // These routes run without an agent host; the process-wide override lets
+  // the changes through (the gate itself is covered in routes.test.ts).
+  process.env.VIBECONTROLS_ALLOW_REMOTE_BRIDLE = "1";
+});
+
 afterEach(() => {
   process.env.PATH = origPath;
+  if (origRemote === undefined)
+    delete process.env.VIBECONTROLS_ALLOW_REMOTE_BRIDLE;
+  else process.env.VIBECONTROLS_ALLOW_REMOTE_BRIDLE = origRemote;
   for (const d of tempDirs.splice(0)) {
     rmSync(d, { recursive: true, force: true });
   }
 });
 
 describe("vibe-plugin-agent-aiconfig per-profile isolation (BOFF-17650)", () => {
-  it("isolates XDG_CONFIG_HOME / BRIDLE_CONFIG_DIR per profile with 0700 permissions", async () => {
+  it("isolates BRIDLE_CONFIG_DIR per profile with 0700 permissions", async () => {
     const binDir = makeTempDir("bridle-bin-");
     const profA = makeTempDir("bridle-prof-a-");
     const profB = makeTempDir("bridle-prof-b-");
@@ -40,7 +51,7 @@ describe("vibe-plugin-agent-aiconfig per-profile isolation (BOFF-17650)", () => 
       shimPath,
       `#!/usr/bin/env bash
 set -euo pipefail
-CFG="\${BRIDLE_CONFIG_DIR:-\${XDG_CONFIG_HOME:-$HOME/.config}/bridle}"
+CFG="\${BRIDLE_CONFIG_DIR:?BRIDLE_CONFIG_DIR must be set}"
 mkdir -p "$CFG"
 case "\${1:-}" in
   --version) echo "bridle 0.0.0-synth" ;;

@@ -30,6 +30,35 @@ vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig status
 - **macOS and Linux:** install Bridle yourself with `brew install neiii/bridle/bridle`, the Bridle installer (`curl --proto '=https' --tlsv1.2 -LsSf https://github.com/neiii/bridle/releases/download/v0.2.9/bridle-installer.sh | sh`) or `cargo install bridle`; the status command prints the one that fits the machine.
 - Anywhere: set `BRIDLE_BIN` to the full path of a `bridle` binary.
 
+## What it does
+
+The plugin adds `/api/bridle/*` routes to the agent. The VibeControls web app uses them in its Bridle panel, and you can call them on the agent yourself:
+
+| Route                                              | What it does                                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `GET /api/bridle/overview`                         | Is Bridle installed, its version, `bridle status`, and whether this caller may change things |
+| `GET /api/bridle/profiles/<harness>`               | `bridle profile list <harness>`                                                              |
+| `GET /api/bridle/profiles/<harness>/<name>`        | `bridle profile show` (model, MCP servers, skills, commands, agents)                         |
+| `POST /api/bridle/profiles/<harness>`              | `bridle profile create`, body `{ "name": "work", "fromCurrent": true }`                      |
+| `PUT /api/bridle/profiles/<harness>/<name>/switch` | `bridle profile switch`                                                                      |
+| `DELETE /api/bridle/profiles/<harness>/<name>`     | `bridle profile delete`                                                                      |
+| `POST /api/bridle/init`                            | `bridle init`                                                                                |
+
+Harnesses are `claude`, `opencode`, `goose`, `amp`, `copilot`, `crush` and `droid` (Bridle's long ids such as `claude-code` work too). Profile names use letters, digits, `.`, `_` and `-`.
+
+`bridle install <owner/repo>` asks which skills, agents, commands and MCP servers to install, so it only runs in a terminal: `POST /api/bridle/install` checks the source and answers with the command to run on the agent's machine.
+
+Errors come back with a status and a code: `400 BRIDLE_INVALID_INPUT`, `403 REMOTE_BRIDLE_DENIED`, `409 BRIDLE_NOT_INSTALLED` (with `installCommand`), `409 BRIDLE_NEEDS_TERMINAL` (with `command`) and `422 BRIDLE_COMMAND_FAILED` (with Bridle's own message).
+
+### Changes over the tunnel are off by default
+
+Reads work for every caller the agent lets in. Creating, switching and deleting profiles, `init` and `config set` change the AI tool configuration of the machine, so the plugin only runs them for a local caller, unless you allow them from VibeControls:
+
+- in the web app: Bridle panel, **Allow Bridle changes from VibeControls** (stored on the agent as `security:vibecontrols_allow_remote_bridle`), or
+- on the agent: `VIBECONTROLS_ALLOW_REMOTE_BRIDLE=1`.
+
+A refused change answers `403 REMOTE_BRIDLE_DENIED` with the `bridle` command, so you can run it in a terminal instead. Commands the plugin hands out start with `BRIDLE_CONFIG_DIR=…` (PowerShell: `$env:BRIDLE_CONFIG_DIR=…;`): the plugin keeps Bridle's profiles per agent profile, and the prefix makes the terminal use the same ones. `GET /api/bridle/overview` returns that prefix as `commandPrefix`.
+
 ## How it works
 
 **Agent** plugins extend the agent itself with cross-cutting capabilities (state backup / restore, AI-provider configuration, etc.). They are not tied to a single meta plugin contract.
