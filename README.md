@@ -30,6 +30,8 @@ vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig status
 - **macOS and Linux:** install Bridle yourself with `brew install neiii/bridle/bridle`, the Bridle installer (`curl --proto '=https' --tlsv1.2 -LsSf https://github.com/neiii/bridle/releases/download/v0.2.9/bridle-installer.sh | sh`) or `cargo install bridle`; the status command prints the one that fits the machine.
 - Anywhere: set `BRIDLE_BIN` to the full path of a `bridle` binary.
 
+The plugin looks for `bridle` in `BRIDLE_BIN`, the agent's tools folder and the agent's `PATH`, then in the folders the installers use (`~/.cargo/bin` or `$CARGO_HOME/bin`, `~/.local/bin`, and the Homebrew and `/usr/local/bin` folders). So a Bridle you install while the agent runs is found at once, without restarting the agent.
+
 ## What it does
 
 The plugin adds `/api/bridle/*` routes to the agent. The VibeControls web app uses them in its Bridle panel, and you can call them on the agent yourself:

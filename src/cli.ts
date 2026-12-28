@@ -52,7 +52,12 @@ export function cleanBridleError(raw: string): string {
     ) {
       continue;
     }
-    kept.push(line.replace(/^Error:\s*/i, "").replace(/^\d+:\s*/, ""));
+    // Bridle's interactive screen hint; the web app has its own Refresh.
+    const cleaned = line
+      .replace(/\s*Press '[^']+' to refresh after installation\.?/i, "")
+      .trim();
+    if (!cleaned) continue;
+    kept.push(cleaned.replace(/^Error:\s*/i, "").replace(/^\d+:\s*/, ""));
   }
   const text = kept.join(" ").replace(/\s+/g, " ").trim();
   if (!text) return "Bridle failed without a message.";

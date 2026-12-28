@@ -500,6 +500,7 @@ export {
   BRIDLE_DOWNLOADS,
   BRIDLE_PREREQ,
   BRIDLE_VERSION,
+  bridleInstallDirs,
   createBridlePrereqsRoutes,
   detectBridleInstallCommand,
   formatBridleInstallMessage,

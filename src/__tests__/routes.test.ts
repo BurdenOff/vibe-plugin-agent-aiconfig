@@ -365,5 +365,16 @@ describe("Bridle answers", () => {
     ).toBe("unknown harness: bogus Valid options: claude-code, opencode.");
     expect(cleanBridleError("\n\n")).toBe("Bridle failed without a message.");
     expect(cleanBridleError("Error: it broke!")).toBe("it broke!");
+    // Bridle's interactive "Press 'r'" hint means nothing in the web app.
+    expect(
+      cleanBridleError(
+        "Error: Harness is not installed/configured: Claude Code binary not found\nProfiles are disabled until installed. Press 'r' to refresh after installation.\nharness not installed",
+      ),
+    ).toBe(
+      "Harness is not installed/configured: Claude Code binary not found Profiles are disabled until installed. harness not installed.",
+    );
+    expect(cleanBridleError("Press 'r' to refresh after installation.")).toBe(
+      "Bridle failed without a message.",
+    );
   });
 });
