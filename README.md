@@ -34,15 +34,15 @@ vibe plugin prereqs @vibecontrols/vibe-plugin-agent-aiconfig status
 
 The plugin adds `/api/bridle/*` routes to the agent. The VibeControls web app uses them in its Bridle panel, and you can call them on the agent yourself:
 
-| Route | What it does |
-| --- | --- |
-| `GET /api/bridle/overview` | Is Bridle installed, its version, `bridle status`, and whether this caller may change things |
-| `GET /api/bridle/profiles/<harness>` | `bridle profile list <harness>` |
-| `GET /api/bridle/profiles/<harness>/<name>` | `bridle profile show` (model, MCP servers, skills, commands, agents) |
-| `POST /api/bridle/profiles/<harness>` | `bridle profile create`, body `{ "name": "work", "fromCurrent": true }` |
-| `PUT /api/bridle/profiles/<harness>/<name>/switch` | `bridle profile switch` |
-| `DELETE /api/bridle/profiles/<harness>/<name>` | `bridle profile delete` |
-| `POST /api/bridle/init` | `bridle init` |
+| Route                                              | What it does                                                                                 |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------- |
+| `GET /api/bridle/overview`                         | Is Bridle installed, its version, `bridle status`, and whether this caller may change things |
+| `GET /api/bridle/profiles/<harness>`               | `bridle profile list <harness>`                                                              |
+| `GET /api/bridle/profiles/<harness>/<name>`        | `bridle profile show` (model, MCP servers, skills, commands, agents)                         |
+| `POST /api/bridle/profiles/<harness>`              | `bridle profile create`, body `{ "name": "work", "fromCurrent": true }`                      |
+| `PUT /api/bridle/profiles/<harness>/<name>/switch` | `bridle profile switch`                                                                      |
+| `DELETE /api/bridle/profiles/<harness>/<name>`     | `bridle profile delete`                                                                      |
+| `POST /api/bridle/init`                            | `bridle init`                                                                                |
 
 Harnesses are `claude`, `opencode`, `goose`, `amp`, `copilot`, `crush` and `droid` (Bridle's long ids such as `claude-code` work too). Profile names use letters, digits, `.`, `_` and `-`.
 
