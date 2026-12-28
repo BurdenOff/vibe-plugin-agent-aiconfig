@@ -12,6 +12,7 @@ import {
   BRIDLE_VERSION,
   createBridlePrereqsRoutes,
   createPlugin,
+  bridleInstallDirs,
   detectBridleInstallCommand,
   formatBridleInstallMessage,
   resolveBridleBinary,
@@ -211,6 +212,75 @@ describe("bridle prerequisites (BOFF-33917)", () => {
         () => null,
       ),
     ).toBeNull();
+  });
+
+  test("resolveBridleBinary finds a Bridle the installer put outside the agent's PATH", () => {
+    // The installer script and cargo write to ~/.cargo/bin, which the agent's
+    // PATH does not have until it restarts (BOFF-25866, seen on Linux).
+    expect(
+      resolveBridleBinary(
+        {},
+        (p) => p === "/home/dev/.cargo/bin/bridle",
+        () => null,
+        "linux",
+        "/home/dev",
+      ),
+    ).toBe("/home/dev/.cargo/bin/bridle");
+    expect(
+      resolveBridleBinary(
+        { CARGO_HOME: "/opt/cargo" },
+        (p) => p === "/opt/cargo/bin/bridle",
+        () => null,
+        "linux",
+        "/home/dev",
+      ),
+    ).toBe("/opt/cargo/bin/bridle");
+    expect(
+      resolveBridleBinary(
+        {},
+        (p) => p === "/opt/homebrew/bin/bridle",
+        () => null,
+        "darwin",
+        "/Users/dev",
+      ),
+    ).toBe("/opt/homebrew/bin/bridle");
+    expect(
+      resolveBridleBinary(
+        {},
+        (p) => p === join("C:\\Users\\dev", ".cargo", "bin", "bridle.exe"),
+        () => null,
+        "win32",
+        "C:\\Users\\dev",
+      ),
+    ).toBe(join("C:\\Users\\dev", ".cargo", "bin", "bridle.exe"));
+    // PATH (the SDK resolver) still wins over the fallback folders.
+    expect(
+      resolveBridleBinary(
+        {},
+        () => true,
+        () => "/usr/bin/bridle",
+        "linux",
+        "/home/dev",
+      ),
+    ).toBe("/usr/bin/bridle");
+  });
+
+  test("bridleInstallDirs lists the installers' folders per platform", () => {
+    expect(bridleInstallDirs({}, "linux", "/home/dev")).toEqual([
+      "/home/dev/.cargo/bin",
+      "/home/dev/.local/bin",
+      "/home/linuxbrew/.linuxbrew/bin",
+      "/usr/local/bin",
+    ]);
+    expect(bridleInstallDirs({}, "darwin", "/Users/dev")).toEqual([
+      "/Users/dev/.cargo/bin",
+      "/Users/dev/.local/bin",
+      "/opt/homebrew/bin",
+      "/usr/local/bin",
+    ]);
+    expect(
+      bridleInstallDirs({ CARGO_HOME: "D:\\cargo" }, "win32", "C:\\Users\\dev"),
+    ).toEqual([join("D:\\cargo", "bin")]);
   });
 
   test("createBridlePrereqsRoutes supports injected resolver and install command", async () => {

@@ -6,7 +6,8 @@
  * instructions instead of `noProtocol/satisfied` when `bridle` is missing.
  */
 import { existsSync, rmSync } from "node:fs";
-import { dirname } from "node:path";
+import { homedir } from "node:os";
+import { dirname, join } from "node:path";
 import { Elysia } from "elysia";
 import {
   cachedBinaryPath,
@@ -74,13 +75,40 @@ function defaultWhich(bin: string): string | null {
 }
 
 /**
+ * Places the Bridle installers put the binary that are often not on the
+ * agent's PATH: the agent keeps the PATH it started with, so a Bridle that the
+ * person installs afterwards with the installer script or `cargo install`
+ * (both write to `$CARGO_HOME/bin`, default `~/.cargo/bin`) or with Homebrew
+ * would stay invisible until the agent restarts (BOFF-25866, seen on Linux).
+ */
+export function bridleInstallDirs(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+  home: string = homedir(),
+): string[] {
+  const cargoHome = env["CARGO_HOME"]?.trim() || join(home, ".cargo");
+  const dirs = [join(cargoHome, "bin")];
+  if (platform === "win32") return dirs;
+  dirs.push(join(home, ".local", "bin"));
+  if (platform === "darwin") {
+    dirs.push("/opt/homebrew/bin", "/usr/local/bin");
+  } else {
+    dirs.push("/home/linuxbrew/.linuxbrew/bin", "/usr/local/bin");
+  }
+  return dirs;
+}
+
+/**
  * Resolve the `bridle` binary from `BRIDLE_BIN` / `BRIDLE_PATH`, the agent
- * binary cache, or `PATH`. Returns the absolute path, or `null` when absent.
+ * binary cache or `PATH`, then the installers' usual folders
+ * ({@link bridleInstallDirs}). Returns the absolute path, or `null` when absent.
  */
 export function resolveBridleBinary(
   env: NodeJS.ProcessEnv = process.env,
   fileExists: (path: string) => boolean = existsSync,
   sdkResolve: (name: string) => string | null = (name) => resolveBinary(name),
+  platform: NodeJS.Platform = process.platform,
+  home: string = homedir(),
 ): string | null {
   for (const key of ["BRIDLE_BIN", "BRIDLE_PATH"] as const) {
     const candidate = env[key]?.trim();
@@ -88,7 +116,14 @@ export function resolveBridleBinary(
       return candidate;
     }
   }
-  return sdkResolve("bridle");
+  const resolved = sdkResolve("bridle");
+  if (resolved) return resolved;
+  const exe = platform === "win32" ? "bridle.exe" : "bridle";
+  for (const dir of bridleInstallDirs(env, platform, home)) {
+    const candidate = join(dir, exe);
+    if (fileExists(candidate)) return candidate;
+  }
+  return null;
 }
 
 /**
